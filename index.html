@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sign In / Sign Up (UI only)</title>
+  <style>
+    *{box-sizing:border-box;font-family:Inter, system-ui, Arial, sans-serif}
+    :root{
+      --bg:#0f172a;
+      --card:rgba(255,255,255,0.75);
+      --accent:#7c3aed;
+      --accent-2:#4f46e5;
+      --muted:#6b7280;
+      --danger:#ef4444;
+      --glass-border: rgba(255,255,255,0.35);
+      --glass-shadow: rgba(15,23,42,0.15);
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#0b1020 0%,#071029 100%);color:#0b1020}
+    /* animated background sits behind content */
+    .animated-bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+    .animated-bg::before,
+    .animated-bg::after{
+      content:'';position:absolute;inset:-20% -10% auto -10%;height:140%;background-repeat:no-repeat;filter:blur(80px);opacity:0.9;mix-blend-mode:screen;animation:float 12s ease-in-out infinite}
+    .animated-bg::before{background:radial-gradient(circle at 20% 30%, #7c3aed55 0%, transparent 25%), radial-gradient(circle at 80% 70%, #06b6d455 0%, transparent 18%);animation-duration:18s}
+    .animated-bg::after{background:radial-gradient(circle at 70% 20%, #4f46e555 0%, transparent 25%), radial-gradient(circle at 30% 80%, #f9731655 0%, transparent 18%);animation-duration:22s}
+    @keyframes float{0%{transform:translateY(0) scale(1)}50%{transform:translateY(-24px) scale(1.03)}100%{transform:translateY(0) scale(1)}}
+
+    .container{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;position:relative;z-index:2}
+    .card{width:100%;max-width:480px;background:var(--card);backdrop-filter: blur(8px) saturate(120%);border-radius:14px;padding:22px 22px 28px;box-shadow:0 10px 40px var(--glass-shadow);border:1px solid var(--glass-border);position:relative;overflow:hidden}
+
+    /* subtle decorative accent line */
+    .card::after{content:'';position:absolute;left:0;right:0;height:6px;top:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));opacity:0.12}
+
+    .toggle{display:flex;background:rgba(255,255,255,0.06);border-radius:12px;padding:6px;margin-bottom:18px;position:relative}
+    .toggle button{flex:1;border:0;background:transparent;padding:12px 14px;border-radius:8px;color:var(--muted);font-weight:700;cursor:pointer;position:relative;transition:color .28s ease,transform .12s ease}
+    .toggle button:hover{transform:translateY(-2px)}
+    .toggle button.active{color:#fff}
+    .toggle .indicator{position:absolute;inset:6px;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:transform .32s cubic-bezier(.2,.9,.2,1);box-shadow:0 6px 20px rgba(79,70,229,0.18);z-index:0}
+    /* indicator position controlled via JS by moving element under active button (we'll rely on active class to set transform) */
+    .toggle .indicator{width:50%;transform:translateX(0)}
+    .toggle button.active ~ .indicator{transform:translateX(0)}
+
+    /* forms use smooth max-height and opacity transitions for nicer reveal */
+    .forms-wrap{position:relative}
+    .form{max-height:0;opacity:0;transform:translateY(-8px);overflow:hidden;transition: max-height .45s cubic-bezier(.2,.9,.2,1),opacity .28s ease,transform .28s ease;padding:0 6px}
+    .form.active{max-height:800px;opacity:1;transform:translateY(0);padding-top:6px}
+    .form h2{margin:0 0 12px;font-size:20px;color:#0b1020}
+
+    .field{margin-bottom:14px;position:relative}
+    .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px;transition:color .18s ease}
+    .field input{width:100%;padding:12px 14px;border:1px solid rgba(11,16,36,0.06);border-radius:10px;font-size:15px;background:linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.72));transition:box-shadow .18s ease,border-color .18s ease,transform .08s ease;outline:none}
+    .field input:focus{box-shadow:0 8px 30px rgba(79,70,229,0.08);border-color:var(--accent-2);transform:translateY(-2px)}
+
+    .error{color:var(--danger);font-size:13px;height:18px;margin-top:6px;opacity:0;transform:translateY(-4px);transition:opacity .22s ease,transform .22s ease}
+    .error:empty{height:18px}
+    .error:not(:empty){opacity:1;transform:translateY(0)}
+
+    .btn{width:100%;padding:12px 14px;border:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#fff;border-radius:10px;font-weight:800;cursor:pointer;margin-top:6px;transition:transform .12s ease,box-shadow .18s ease}
+    .btn:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(79,70,229,0.14)}
+    .btn:active{transform:translateY(0)}
+
+    .msg{margin:10px 0 0;font-size:14px;color:var(--muted);min-height:20px;transition:opacity .2s ease}
+
+    /* small helper: subtle focus ring for accessible keyboard nav */
+    input:focus{outline:3px solid rgba(79,70,229,0.08);outline-offset:2px}
+
+    @media (max-width:520px){.card{padding:18px;border-radius:12px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="toggle">
+        <button id="show-signin" class="active">Sign In</button>
+        <button id="show-signup">Sign Up</button>
+      </div>
+
+      <form id="signin-form" class="form active" novalidate>
+        <h2>Sign In</h2>
+        <div class="field">
+          <label for="signin-email">Email</label>
+          <input id="signin-email" type="email" required placeholder="you@example.com">
+          <div class="error" data-for="signin-email"></div>
+        </div>
+        <div class="field">
+          <label for="signin-password">Password</label>
+          <input id="signin-password" type="password" required minlength="6" placeholder="Minimum 6 characters">
+          <div class="error" data-for="signin-password"></div>
+        </div>
+        <button type="submit" class="btn">Sign In</button>
+        <p class="msg" id="signin-msg"></p>
+      </form>
+
+      <form id="signup-form" class="form" novalidate>
+        <h2>Create Account</h2>
+        <div class="field">
+          <label for="signup-name">Full name</label>
+          <input id="signup-name" type="text" required placeholder="Your name">
+          <div class="error" data-for="signup-name"></div>
+        </div>
+        <div class="field">
+          <label for="signup-email">Email</label>
+          <input id="signup-email" type="email" required placeholder="you@example.com">
+          <div class="error" data-for="signup-email"></div>
+        </div>
+        <div class="field">
+          <label for="signup-password">Password</label>
+          <input id="signup-password" type="password" required minlength="6" placeholder="Minimum 6 characters">
+          <div class="error" data-for="signup-password"></div>
+        </div>
+        <div class="field">
+          <label for="signup-confirm">Confirm password</label>
+          <input id="signup-confirm" type="password" required minlength="6" placeholder="Repeat password">
+          <div class="error" data-for="signup-confirm"></div>
+        </div>
+        <button type="submit" class="btn">Sign Up</button>
+        <p class="msg" id="signup-msg"></p>
+      </form>
+
+    </div>
+  </div>
+
+  <script type="module">
+    // Firebase v9 (modular) + UI wiring
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js';
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      updateProfile,
+      onAuthStateChanged,
+      signOut
+    } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js';
+
+    // --- Firebase config (from user) ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyChfPvRRhvAovpx5HUg70YveBhmlywxUoE",
+      authDomain: "ista-a4d73.firebaseapp.com",
+      projectId: "ista-a4d73",
+      storageBucket: "ista-a4d73.firebasestorage.app",
+      messagingSenderId: "214235944584",
+      appId: "1:214235944584:web:bfb107bfcb1472b28f713d",
+      measurementId: "G-L25FM9LWRG"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    // UI helpers
+    const showSigninBtn = document.getElementById('show-signin');
+    const showSignupBtn = document.getElementById('show-signup');
+    const signinForm = document.getElementById('signin-form');
+    const signupForm = document.getElementById('signup-form');
+
+    function setActive(tab){
+      if(tab === 'signin'){
+        showSigninBtn.classList.add('active');
+        showSignupBtn.classList.remove('active');
+        signinForm.classList.add('active');
+        signupForm.classList.remove('active');
+      } else {
+        showSignupBtn.classList.add('active');
+        showSigninBtn.classList.remove('active');
+        signupForm.classList.add('active');
+        signinForm.classList.remove('active');
+      }
+    }
+
+    showSigninBtn.addEventListener('click', ()=>setActive('signin'));
+    showSignupBtn.addEventListener('click', ()=>setActive('signup'));
+
+    function showError(input, msg){
+      const el = document.querySelector(`.error[data-for="${input.id}"]`);
+      if(el) el.textContent = msg || '';
+    }
+
+    function clearErrors(form){
+      form.querySelectorAll('.error').forEach(e => e.textContent = '');
+    }
+
+    function validateEmail(value){
+      return /\S+@\S+\.\S+/.test(value);
+    }
+
+    // Auth actions
+    signinForm.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      clearErrors(signinForm);
+      const emailEl = document.getElementById('signin-email');
+      const passEl = document.getElementById('signin-password');
+      const msg = document.getElementById('signin-msg');
+      msg.textContent = '';
+      let ok = true;
+      if(!validateEmail(emailEl.value)) { showError(emailEl, 'Enter a valid email'); ok=false }
+      if(passEl.value.length < 6) { showError(passEl, 'Password must be at least 6 characters'); ok=false }
+      if(!ok) return;
+      msg.style.color = 'inherit';
+      msg.textContent = 'Signing in...';
+      try{
+        const cred = await signInWithEmailAndPassword(auth, emailEl.value, passEl.value);
+        msg.style.color = 'green';
+        msg.textContent = `Signed in: ${cred.user.email}`;
+      } catch(err){
+        msg.style.color = '#dc2626';
+        msg.textContent = err.message || 'Sign-in failed';
+      }
+    });
+
+    signupForm.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      clearErrors(signupForm);
+      const nameEl = document.getElementById('signup-name');
+      const emailEl = document.getElementById('signup-email');
+      const passEl = document.getElementById('signup-password');
+      const confEl = document.getElementById('signup-confirm');
+      const msg = document.getElementById('signup-msg');
+      msg.textContent = '';
+      let ok = true;
+      if(nameEl.value.trim().length < 2){ showError(nameEl,'Enter your name'); ok=false }
+      if(!validateEmail(emailEl.value)) { showError(emailEl,'Enter a valid email'); ok=false }
+      if(passEl.value.length < 6) { showError(passEl,'Password must be at least 6 characters'); ok=false }
+      if(passEl.value !== confEl.value){ showError(confEl,'Passwords do not match'); ok=false }
+      if(!ok) return;
+      msg.style.color = 'inherit';
+      msg.textContent = 'Creating account...';
+      try{
+        const cred = await createUserWithEmailAndPassword(auth, emailEl.value, passEl.value);
+        // set display name
+        if(nameEl.value.trim()){
+          try{ await updateProfile(cred.user, { displayName: nameEl.value.trim() }); } catch(e){ /* ignore */ }
+        }
+        msg.style.color = 'green';
+        msg.textContent = `Account created: ${cred.user.email}`;
+        signupForm.reset();
+        setActive('signin');
+      } catch(err){
+        msg.style.color = '#dc2626';
+        msg.textContent = err.message || 'Sign-up failed';
+      }
+    });
+
+    // Optional: observe auth state and log to console
+    onAuthStateChanged(auth, user => {
+      if(user){
+        console.log('Auth state: signed in', user.email);
+      } else {
+        console.log('Auth state: signed out');
+      }
+    });
+
+    // Start with Sign In
+    setActive('signin');
+  </script>
+</body>
+</html>
